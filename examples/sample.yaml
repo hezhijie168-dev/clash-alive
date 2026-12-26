@@ -1,0 +1,14 @@
+proxies:
+  - name: "example-hk"
+    type: vless
+    server: hk.example.com
+    port: 443
+    uuid: 11111111-2222-3333-4444-555555555555
+    tls: true
+    udp: true
+  - name: "example-jp"
+    type: trojan
+    server: jp.example.com
+    port: 443
+    password: replace-me
+    udp: true
