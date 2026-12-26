@@ -1,0 +1,91 @@
+import base64
+import json
+import os
+import socket
+import sys
+import threading
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import clash_alive as ca
+
+
+class ParseTest(unittest.TestCase):
+    def test_clash_block_yaml(self):
+        text = """
+proxies:
+  - name: "HK-01"
+    type: vless
+    server: hk.example.com
+    port: 443
+    uuid: 11111111-2222-3333-4444-555555555555
+    tls: true
+  - name: JP-01
+    type: ss
+    server: 203.0.113.8
+    port: 8388
+    cipher: aes-128-gcm
+    password: secret
+proxy-groups:
+  - name: PROXY
+"""
+        nodes = ca.parse_input(text)
+        self.assertEqual(len(nodes), 2)
+        self.assertEqual(nodes[0].name, "HK-01")
+        self.assertEqual(nodes[0].port, 443)
+        self.assertEqual(nodes[1].type, "ss")
+
+    def test_clash_flow_yaml(self):
+        text = "proxies:\n  - {name: A, type: trojan, server: a.example.com, port: 443, password: pw}\n"
+        nodes = ca.parse_input(text)
+        self.assertEqual(len(nodes), 1)
+        self.assertEqual(nodes[0].server, "a.example.com")
+
+    def test_share_links(self):
+        links = "\n".join([
+            "vless://11111111-2222-3333-4444-555555555555@hk.example.com:443?security=tls&sni=hk.example.com#HK-vless",
+            "trojan://pw@jp.example.com:443#JP-trojan",
+            "ss://" + base64.b64encode(b"aes-128-gcm:secret").decode() + "@203.0.113.8:8388#SS-01",
+            "hysteria2://pw@kr.example.com:443#KR-hy2",
+        ])
+        nodes = ca.parse_input(links)
+        self.assertEqual([n.type for n in nodes], ["vless", "trojan", "ss", "hysteria2"])
+        self.assertEqual(nodes[0].raw["sni"], "hk.example.com")
+
+    def test_vmess_and_base64_subscription(self):
+        vmess = "vmess://" + base64.b64encode(json.dumps(
+            {"ps": "VM-01", "add": "vm.example.com", "port": "443", "id": "uuid-1", "aid": "0"}
+        ).encode()).decode()
+        sub = base64.b64encode((vmess + "\ntrojan://pw@t.example.com:443#T-01\n").encode()).decode()
+        nodes = ca.parse_input(sub)
+        self.assertEqual([n.name for n in nodes], ["VM-01", "T-01"])
+
+
+class ProbeTest(unittest.TestCase):
+    def test_alive_and_dead(self):
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        port = srv.getsockname()[1]
+        threading.Thread(target=lambda: srv.accept(), daemon=True).start()
+        alive = ca.probe(ca.Node("local", "ss", "127.0.0.1", port), 2, False)
+        dead = ca.probe(ca.Node("dead", "ss", "127.0.0.1", 1), 2, False)
+        srv.close()
+        self.assertTrue(alive.alive)
+        self.assertIsNotNone(alive.latency_ms)
+        self.assertFalse(dead.alive)
+
+    def test_output_yaml_roundtrip(self):
+        node = ca.Node("HK-01", "vless", "hk.example.com", 443,
+                       {"name": "HK-01", "type": "vless", "server": "hk.example.com",
+                        "port": 443, "uuid": "u-1", "tls": True})
+        node.alive, node.latency_ms = True, 12.3
+        out = ca.to_clash_yaml([node])
+        again = ca.parse_input(out)
+        self.assertEqual(len(again), 1)
+        self.assertEqual(again[0].name, "HK-01")
+        self.assertIn("12.3", ca.to_markdown([node]))
+
+
+if __name__ == "__main__":
+    unittest.main()
