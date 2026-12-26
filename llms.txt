@@ -1,0 +1,21 @@
+# clash-alive
+
+> Test your proxy nodes. Keep only the ones that actually answer.
+> 节点测活，只留活的。
+
+clash-alive parses Clash YAML, share links (vless/trojan/ss/vmess/
+hysteria2/tuic), base64 subscriptions and subscription URLs, probes
+every node with a real TCP connect (optionally a TLS handshake), and
+writes back a clean Clash config containing only the alive nodes,
+sorted by latency.
+
+- Zero dependencies, Python 3.9+ standard library only, MIT, free forever.
+- CLI: `python3 clash_alive.py subscription.yaml -o alive.yaml`
+- One-line install: `curl -fsSL https://raw.githubusercontent.com/hezhijie168-dev/clash-alive/main/clash_alive.py -o clash_alive.py`
+- Agent Skill: SKILL.md in this repo.
+- MCP server: `python3 mcp_server.py` (stdio), tools
+  `probe_subscription` and `parse_subscription`.
+- Exit codes: 0 = at least one node alive, 1 = none alive,
+  2 = nothing parsed.
+- Honest limit: a TCP/TLS probe proves the server answers, not that
+  credentials pass traffic. Only test nodes you own or may use.

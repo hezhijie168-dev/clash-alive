@@ -34,6 +34,12 @@ answered, and say how many survived (e.g. "3/931 alive").
    that credentials pass traffic; final check is the client's own
    latency test after import.
 
+## MCP alternative
+
+If your agent supports MCP, run `python3 mcp_server.py` (stdio, zero
+dependencies) and call the `probe_subscription` tool instead of the CLI;
+`parse_subscription` lists nodes without probing or echoing credentials.
+
 ## Notes
 
 - Zero dependencies, Python 3.9+ stdlib only; safe to run anywhere.
