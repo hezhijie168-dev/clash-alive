@@ -35,6 +35,8 @@ ones that answered, sorted by latency.
   握手），连不上的一律丢弃，活的按延迟排序。
 - **什么格式都吃** — Clash YAML（块式 + 流式，原始字段保留）、分享链接
   （vless / trojan / ss / vmess / hysteria2 / tuic）、base64 订阅、订阅 URL。
+- **自动去重** — 同类型/地址/端口的重复节点只测一次；同名节点自动加
+  后缀，避免 Clash 因代理名冲突拒载。
 - **零依赖单文件** — Python 3.9+ 标准库，下载一个 `.py` 就能跑，
   Windows / macOS / Linux / 路由器 / 容器都行。
 - **本地优先，隐私干净** — 没有账号、没有遥测、没有云端；订阅和节点

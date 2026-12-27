@@ -170,6 +170,33 @@ def parse_clash_yaml(text: str) -> list[Node]:
     return nodes
 
 
+def dedupe(nodes: list[Node]) -> list[Node]:
+    """Drop exact duplicates (same type/server/port) and make names unique.
+
+    Subscriptions routinely repeat nodes; probing duplicates wastes time,
+    and Clash rejects configs whose proxy names collide.
+    """
+    seen: set[tuple[str, str, int]] = set()
+    used_names: set[str] = set()
+    out: list[Node] = []
+    for node in nodes:
+        key = (node.type, node.server.lower(), node.port)
+        if key in seen:
+            continue
+        seen.add(key)
+        name, suffix = node.name, 2
+        while name in used_names:
+            name = f"{node.name}-{suffix}"
+            suffix += 1
+        if name != node.name:
+            node.name = name
+            if node.raw:
+                node.raw["name"] = name
+        used_names.add(name)
+        out.append(node)
+    return out
+
+
 def parse_input(text: str) -> list[Node]:
     text = text.strip()
     if not text:
@@ -177,7 +204,7 @@ def parse_input(text: str) -> list[Node]:
     if "proxies:" in text:
         nodes = parse_clash_yaml(text)
         if nodes:
-            return nodes
+            return dedupe(nodes)
     # share-link list, possibly base64-wrapped subscription
     candidates = [ln.strip() for ln in text.splitlines() if "://" in ln]
     if not candidates:
@@ -186,7 +213,7 @@ def parse_input(text: str) -> list[Node]:
             candidates = [ln.strip() for ln in decoded.splitlines() if "://" in ln]
         except Exception:
             candidates = []
-    return [n for n in (parse_share_link(c) for c in candidates) if n]
+    return dedupe([n for n in (parse_share_link(c) for c in candidates) if n])
 
 
 def load_input(source: str) -> str:

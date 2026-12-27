@@ -61,6 +61,22 @@ proxy-groups:
         self.assertEqual([n.name for n in nodes], ["VM-01", "T-01"])
 
 
+class DedupeTest(unittest.TestCase):
+    def test_duplicates_dropped_and_names_uniqued(self):
+        links = "\n".join([
+            "trojan://pw@a.example.com:443#HK",
+            "trojan://pw@a.example.com:443#HK-copy",
+            "trojan://pw@b.example.com:443#HK",
+            "vless://11111111-2222-3333-4444-555555555555@a.example.com:443#HK",
+        ])
+        nodes = ca.parse_input(links)
+        self.assertEqual([(n.type, n.server) for n in nodes],
+                         [("trojan", "a.example.com"), ("trojan", "b.example.com"),
+                          ("vless", "a.example.com")])
+        self.assertEqual([n.name for n in nodes], ["HK", "HK-2", "HK-3"])
+        self.assertEqual(nodes[1].raw["name"], "HK-2")
+
+
 class ProbeTest(unittest.TestCase):
     def test_alive_and_dead(self):
         srv = socket.socket()

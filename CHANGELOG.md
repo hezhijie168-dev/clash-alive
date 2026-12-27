@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Dedupe parsed nodes (same type/server/port probed once) and make
+  duplicate names unique (`HK`, `HK-2`, …) so Clash never rejects the
+  output for colliding proxy names.
+
 ## v0.2.0 — 2026-12-27
 
 - **MCP server** (`mcp_server.py`): zero-dependency stdio MCP server so
