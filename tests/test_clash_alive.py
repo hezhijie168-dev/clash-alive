@@ -103,5 +103,26 @@ class ProbeTest(unittest.TestCase):
         self.assertIn("12.3", ca.to_markdown([node]))
 
 
+class FilterTest(unittest.TestCase):
+    def setUp(self):
+        self.nodes = [ca.Node(name, "vless", "s.example.com", 443)
+                      for name in ("HK-01", "jp-02", "剩余流量 100GB", "到期时间")]
+
+    def test_exclude_info_nodes(self):
+        kept = ca.filter_nodes(self.nodes, exclude="剩余|到期")
+        self.assertEqual([n.name for n in kept], ["HK-01", "jp-02"])
+
+    def test_include_case_insensitive_and_combined(self):
+        kept = ca.filter_nodes(self.nodes, include="hk|jp")
+        self.assertEqual([n.name for n in kept], ["HK-01", "jp-02"])
+        kept = ca.filter_nodes(self.nodes, include="-0", exclude="jp")
+        self.assertEqual([n.name for n in kept], ["HK-01"])
+
+    def test_no_filters_keeps_all_and_bad_regex_raises(self):
+        self.assertEqual(len(ca.filter_nodes(self.nodes)), 4)
+        with self.assertRaises(Exception):
+            ca.filter_nodes(self.nodes, exclude="[unclosed")
+
+
 if __name__ == "__main__":
     unittest.main()

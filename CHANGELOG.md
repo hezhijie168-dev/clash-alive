@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `--include` / `--exclude` name-regex filters (case-insensitive), applied
+  before probing: drop subscription info entries ("剩余流量", "到期时间", …)
+  or probe only one region. A bad regex exits with code 2 and a clear
+  message instead of a traceback.
 - Dedupe parsed nodes (same type/server/port probed once) and make
   duplicate names unique (`HK`, `HK-2`, …) so Clash never rejects the
   output for colliding proxy names.

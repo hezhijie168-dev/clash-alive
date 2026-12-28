@@ -197,6 +197,23 @@ def dedupe(nodes: list[Node]) -> list[Node]:
     return out
 
 
+def filter_nodes(nodes: list[Node], include: str | None = None,
+                 exclude: str | None = None) -> list[Node]:
+    """Keep nodes whose name matches ``include`` and not ``exclude``.
+
+    Both are case-insensitive regular expressions matched against the node
+    name. Subscriptions often carry non-node entries ("剩余流量", "到期时间",
+    "官网", …); ``--exclude`` drops them before probing so they never waste
+    a probe or leak into the output config. Raises ``re.error`` on a bad
+    pattern so the CLI can report it instead of crashing.
+    """
+    inc = re.compile(include, re.IGNORECASE) if include else None
+    exc = re.compile(exclude, re.IGNORECASE) if exclude else None
+    return [n for n in nodes
+            if (inc is None or inc.search(n.name))
+            and (exc is None or not exc.search(n.name))]
+
+
 def parse_input(text: str) -> list[Node]:
     text = text.strip()
     if not text:
@@ -316,12 +333,24 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--timeout", type=float, default=5.0, help="per-node timeout seconds (default: 5)")
     ap.add_argument("--workers", type=int, default=64, help="concurrent probes (default: 64)")
     ap.add_argument("--tls", action="store_true", help="also require a TLS handshake to succeed")
+    ap.add_argument("--include", metavar="REGEX",
+                    help="only probe nodes whose name matches this regex (case-insensitive)")
+    ap.add_argument("--exclude", metavar="REGEX",
+                    help="skip nodes whose name matches this regex, e.g. '剩余|到期|官网'")
     ap.add_argument("--version", action="version", version="clash-alive " + __version__)
     args = ap.parse_args(argv)
 
     nodes = parse_input(load_input(args.input))
     if not nodes:
         print("No nodes parsed from input.", file=sys.stderr)
+        return 2
+    try:
+        nodes = filter_nodes(nodes, args.include, args.exclude)
+    except re.error as exc:
+        print(f"Bad --include/--exclude regex: {exc}", file=sys.stderr)
+        return 2
+    if not nodes:
+        print("No nodes left after --include/--exclude filters.", file=sys.stderr)
         return 2
     probe_all(nodes, args.timeout, args.workers, args.tls)
     alive = sorted((n for n in nodes if n.alive), key=lambda n: n.latency_ms or 1e9)
