@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `--max-latency MS` / `--limit N`: keep only alive nodes at or under a
+  latency cap and/or the fastest N, so large pools produce a usable
+  config instead of hundreds of slow nodes. Also exposed as
+  `max_latency_ms` / `limit` on the MCP `probe_subscription` tool.
+  Non-positive values exit with code 2 before probing.
+
 - `--include` / `--exclude` name-regex filters (case-insensitive), applied
   before probing: drop subscription info entries ("剩余流量", "到期时间", …)
   or probe only one region. A bad regex exits with code 2 and a clear

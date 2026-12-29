@@ -37,6 +37,8 @@ ones that answered, sorted by latency.
   （vless / trojan / ss / vmess / hysteria2 / tuic）、base64 订阅、订阅 URL。
 - **自动去重** — 同类型/地址/端口的重复节点只测一次；同名节点自动加
   后缀，避免 Clash 因代理名冲突拒载。
+- **延迟封顶** — `--max-latency 500 --limit 20` 只留 500ms 内最快的 20 个，
+  大池子不再生成塞满慢节点的配置。Cap by latency / keep fastest N.
 - **名称过滤** — `--include` / `--exclude` 按节点名正则筛选（不分大小写），
   订阅里「剩余流量 / 到期时间 / 官网」这类信息条目探活前就丢掉，
   不浪费探测、也不进输出配置。Filter by name regex before probing.
@@ -77,6 +79,9 @@ python3 clash_alive.py "https://example.com/sub?token=<redacted>" -o alive.yaml
 
 # 更严格：必须完成 TLS 握手才算活
 python3 clash_alive.py subscription.yaml --tls --timeout 3 --workers 128
+
+# 只留 500ms 内最快的 20 个
+python3 clash_alive.py subscription.yaml --max-latency 500 --limit 20
 
 # 只测香港/日本，丢掉信息条目
 python3 clash_alive.py subscription.yaml --include 'HK|JP|香港|日本' --exclude '剩余|到期|官网'

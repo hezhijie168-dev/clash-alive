@@ -271,6 +271,28 @@ def _is_ip(host: str) -> bool:
         return ":" in host
 
 
+def select_alive(nodes: list[Node], max_latency_ms: float | None = None,
+                 limit: int | None = None) -> list[Node]:
+    """Alive nodes sorted by latency, optionally capped.
+
+    ``max_latency_ms`` drops nodes that answered but too slowly to be
+    usable; ``limit`` keeps only the fastest N so a huge pool does not
+    produce an unwieldy config. Both must be positive when given.
+    """
+    if max_latency_ms is not None and max_latency_ms <= 0:
+        raise ValueError("--max-latency must be > 0")
+    if limit is not None and limit <= 0:
+        raise ValueError("--limit must be > 0")
+    alive = sorted((n for n in nodes if n.alive),
+                   key=lambda n: n.latency_ms if n.latency_ms is not None else 1e9)
+    if max_latency_ms is not None:
+        alive = [n for n in alive
+                 if n.latency_ms is not None and n.latency_ms <= max_latency_ms]
+    if limit is not None:
+        alive = alive[:limit]
+    return alive
+
+
 def probe_all(nodes: list[Node], timeout: float, workers: int, use_tls: bool) -> list[Node]:
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(lambda n: probe(n, timeout, use_tls), nodes))
@@ -337,6 +359,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="only probe nodes whose name matches this regex (case-insensitive)")
     ap.add_argument("--exclude", metavar="REGEX",
                     help="skip nodes whose name matches this regex, e.g. '剩余|到期|官网'")
+    ap.add_argument("--max-latency", type=float, metavar="MS",
+                    help="only keep alive nodes at or under this latency in ms")
+    ap.add_argument("--limit", type=int, metavar="N",
+                    help="only keep the fastest N alive nodes")
     ap.add_argument("--version", action="version", version="clash-alive " + __version__)
     args = ap.parse_args(argv)
 
@@ -352,8 +378,14 @@ def main(argv: list[str] | None = None) -> int:
     if not nodes:
         print("No nodes left after --include/--exclude filters.", file=sys.stderr)
         return 2
+    try:
+        # validate caps before spending time probing
+        select_alive([], args.max_latency, args.limit)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     probe_all(nodes, args.timeout, args.workers, args.tls)
-    alive = sorted((n for n in nodes if n.alive), key=lambda n: n.latency_ms or 1e9)
+    alive = select_alive(nodes, args.max_latency, args.limit)
 
     with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(to_clash_yaml(alive))

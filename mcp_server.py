@@ -54,6 +54,14 @@ TOOLS = [
                     "type": "integer",
                     "description": "Parallel probes. Default 64, max 256.",
                 },
+                "max_latency_ms": {
+                    "type": "number",
+                    "description": "Only keep alive nodes at or under this latency in ms.",
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Only keep the fastest N alive nodes.",
+                },
             },
         },
     },
@@ -96,8 +104,12 @@ def call_tool(name: str, args: dict) -> str:
         timeout = min(max(float(args.get("timeout", 5)), 0.5), 30.0)
         workers = min(max(int(args.get("workers", 64)), 1), 256)
         probed = ca.probe_all(nodes, timeout, workers, bool(args.get("tls", False)))
-        alive = sorted((n for n in probed if n.alive),
-                       key=lambda n: n.latency_ms or 1e9)
+        max_latency = args.get("max_latency_ms")
+        limit = args.get("limit")
+        alive = ca.select_alive(
+            probed,
+            float(max_latency) if max_latency is not None else None,
+            int(limit) if limit is not None else None)
         lines = [f"{len(alive)}/{len(probed)} alive"]
         lines += [f"    {n.latency_ms:6.1f} ms  {n.name} ({n.type} {n.server}:{n.port})"
                   for n in alive]

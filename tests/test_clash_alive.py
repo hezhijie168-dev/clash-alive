@@ -124,5 +124,33 @@ class FilterTest(unittest.TestCase):
             ca.filter_nodes(self.nodes, exclude="[unclosed")
 
 
+class SelectAliveTest(unittest.TestCase):
+    def setUp(self):
+        def node(name, latency):
+            n = ca.Node(name, "vless", "s.example.com", 443)
+            n.alive, n.latency_ms = latency is not None, latency
+            return n
+        self.nodes = [node("slow", 900.0), node("fast", 80.0),
+                      node("mid", 300.0), node("dead", None)]
+
+    def test_sorted_and_capped(self):
+        self.assertEqual([n.name for n in ca.select_alive(self.nodes)],
+                         ["fast", "mid", "slow"])
+        self.assertEqual(
+            [n.name for n in ca.select_alive(self.nodes, max_latency_ms=300)],
+            ["fast", "mid"])
+        self.assertEqual(
+            [n.name for n in ca.select_alive(self.nodes, limit=2)],
+            ["fast", "mid"])
+        self.assertEqual(
+            [n.name for n in ca.select_alive(self.nodes, 1000, 1)], ["fast"])
+
+    def test_invalid_caps_raise(self):
+        with self.assertRaises(ValueError):
+            ca.select_alive(self.nodes, max_latency_ms=0)
+        with self.assertRaises(ValueError):
+            ca.select_alive(self.nodes, limit=0)
+
+
 if __name__ == "__main__":
     unittest.main()
