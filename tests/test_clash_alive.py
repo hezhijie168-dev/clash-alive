@@ -1,8 +1,10 @@
 import base64
+import io
 import json
 import os
 import socket
 import sys
+import tempfile
 import threading
 import unittest
 
@@ -150,6 +152,26 @@ class SelectAliveTest(unittest.TestCase):
             ca.select_alive(self.nodes, max_latency_ms=0)
         with self.assertRaises(ValueError):
             ca.select_alive(self.nodes, limit=0)
+
+
+class StdinInputTest(unittest.TestCase):
+    def test_load_input_dash_reads_stdin(self):
+        text = "trojan://pw@a.example.com:443#HK\n"
+        self.assertEqual(ca.load_input("-", stdin=io.StringIO(text)), text)
+
+    def test_cli_dash_probes_piped_nodes(self):
+        # 127.0.0.1:1 refuses instantly: exit 1 (all dead), output still written
+        old_stdin = sys.stdin
+        sys.stdin = io.StringIO("trojan://pw@127.0.0.1:1#dead\n")
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                out = os.path.join(tmp, "alive.yaml")
+                code = ca.main(["-", "-o", out, "--timeout", "1"])
+                self.assertEqual(code, 1)
+                with open(out, encoding="utf-8") as fh:
+                    self.assertIn("proxies:", fh.read())
+        finally:
+            sys.stdin = old_stdin
 
 
 if __name__ == "__main__":

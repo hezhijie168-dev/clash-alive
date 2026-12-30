@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Stdin input: `clash-alive -` reads the subscription from stdin, so
+  `curl -fsSL "$SUB_URL" | clash-alive -` probes without writing the
+  token-bearing subscription to a temp file.
+
 - `--max-latency MS` / `--limit N`: keep only alive nodes at or under a
   latency cap and/or the fastest N, so large pools produce a usable
   config instead of hundreds of slow nodes. Also exposed as

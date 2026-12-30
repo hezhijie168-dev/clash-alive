@@ -233,7 +233,15 @@ def parse_input(text: str) -> list[Node]:
     return dedupe([n for n in (parse_share_link(c) for c in candidates) if n])
 
 
-def load_input(source: str) -> str:
+def load_input(source: str, stdin=None) -> str:
+    """Read subscription text from a file, a URL, or stdin (``-``).
+
+    Stdin lets pipelines like ``curl -fsSL "$SUB_URL" | clash-alive -``
+    probe a subscription without ever writing the token-bearing URL or
+    its contents to a temp file.
+    """
+    if source == "-":
+        return (stdin if stdin is not None else sys.stdin).read()
     if source.startswith(("http://", "https://")):
         req = urllib.request.Request(source, headers={"User-Agent": "clash-alive/" + __version__})
         with urllib.request.urlopen(req, timeout=20) as resp:
@@ -348,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="clash-alive",
         description="Test proxy nodes and keep only the ones that actually answer.")
-    ap.add_argument("input", help="Clash YAML file, share-link list, base64 subscription file, or subscription URL")
+    ap.add_argument("input", help="Clash YAML file, share-link list, base64 subscription file, subscription URL, or '-' to read stdin")
     ap.add_argument("-o", "--out", default="alive.yaml", help="output Clash YAML (default: alive.yaml)")
     ap.add_argument("--report", help="also write a Markdown report to this path")
     ap.add_argument("--json", action="store_true", help="print JSON results to stdout")

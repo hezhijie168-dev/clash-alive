@@ -39,6 +39,8 @@ ones that answered, sorted by latency.
   后缀，避免 Clash 因代理名冲突拒载。
 - **延迟封顶** — `--max-latency 500 --limit 20` 只留 500ms 内最快的 20 个，
   大池子不再生成塞满慢节点的配置。Cap by latency / keep fastest N.
+- **管道输入** — `curl -fsSL "$SUB_URL" | python3 clash_alive.py -` 直接测，
+  带 token 的订阅不落临时文件。Pipe a subscription via stdin (`-`).
 - **名称过滤** — `--include` / `--exclude` 按节点名正则筛选（不分大小写），
   订阅里「剩余流量 / 到期时间 / 官网」这类信息条目探活前就丢掉，
   不浪费探测、也不进输出配置。Filter by name regex before probing.
@@ -73,6 +75,9 @@ python3 clash_alive.py subscription.yaml -o alive.yaml --report report.md
 ```bash
 # 分享链接列表 / base64 订阅
 python3 clash_alive.py links.txt -o alive.yaml --report report.md
+
+# 管道输入：订阅不落文件
+curl -fsSL "$SUB_URL" | python3 clash_alive.py - -o alive.yaml
 
 # 直接测订阅 URL
 python3 clash_alive.py "https://example.com/sub?token=<redacted>" -o alive.yaml
