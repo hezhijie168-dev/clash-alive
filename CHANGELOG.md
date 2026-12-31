@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Stdout output: `-o -` writes the alive-node YAML to stdout (the human
+  summary already goes to stderr, so stdout stays clean), and
+  `--report -` does the same for the Markdown report. Only one of
+  `-o -`, `--report -`, `--json` may claim stdout; combining them is
+  rejected with exit code 2 before probing.
+
 - Stdin input: `clash-alive -` reads the subscription from stdin, so
   `curl -fsSL "$SUB_URL" | clash-alive -` probes without writing the
   token-bearing subscription to a temp file.

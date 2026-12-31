@@ -350,6 +350,20 @@ def to_markdown(nodes: list[Node]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _write_output(path: str, text: str) -> None:
+    """Write ``text`` to ``path``, or to stdout when ``path`` is ``-``.
+
+    Stdout output keeps pipelines composable end to end:
+    ``curl -fsSL "$SUB_URL" | clash-alive - -o - > alive.yaml``.
+    The human summary already goes to stderr, so stdout stays clean YAML.
+    """
+    if path == "-":
+        sys.stdout.write(text)
+    else:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+
 # ---------------------------------------------------------------- cli
 
 def main(argv: list[str] | None = None) -> int:
@@ -357,8 +371,9 @@ def main(argv: list[str] | None = None) -> int:
         prog="clash-alive",
         description="Test proxy nodes and keep only the ones that actually answer.")
     ap.add_argument("input", help="Clash YAML file, share-link list, base64 subscription file, subscription URL, or '-' to read stdin")
-    ap.add_argument("-o", "--out", default="alive.yaml", help="output Clash YAML (default: alive.yaml)")
-    ap.add_argument("--report", help="also write a Markdown report to this path")
+    ap.add_argument("-o", "--out", default="alive.yaml",
+                    help="output Clash YAML, or '-' for stdout (default: alive.yaml)")
+    ap.add_argument("--report", help="also write a Markdown report to this path ('-' for stdout)")
     ap.add_argument("--json", action="store_true", help="print JSON results to stdout")
     ap.add_argument("--timeout", type=float, default=5.0, help="per-node timeout seconds (default: 5)")
     ap.add_argument("--workers", type=int, default=64, help="concurrent probes (default: 64)")
@@ -373,6 +388,15 @@ def main(argv: list[str] | None = None) -> int:
                     help="only keep the fastest N alive nodes")
     ap.add_argument("--version", action="version", version="clash-alive " + __version__)
     args = ap.parse_args(argv)
+
+    # stdout can carry only one payload: YAML, the report, or JSON.
+    stdout_users = [name for name, used in
+                    (("-o -", args.out == "-"), ("--report -", args.report == "-"),
+                     ("--json", args.json)) if used]
+    if len(stdout_users) > 1:
+        print(f"Conflicting stdout outputs: {', '.join(stdout_users)}; pick one.",
+              file=sys.stderr)
+        return 2
 
     nodes = parse_input(load_input(args.input))
     if not nodes:
@@ -395,17 +419,16 @@ def main(argv: list[str] | None = None) -> int:
     probe_all(nodes, args.timeout, args.workers, args.tls)
     alive = select_alive(nodes, args.max_latency, args.limit)
 
-    with open(args.out, "w", encoding="utf-8") as fh:
-        fh.write(to_clash_yaml(alive))
+    _write_output(args.out, to_clash_yaml(alive))
     if args.report:
-        with open(args.report, "w", encoding="utf-8") as fh:
-            fh.write(to_markdown(nodes))
+        _write_output(args.report, to_markdown(nodes))
     if args.json:
         print(json.dumps([{"name": n.name, "type": n.type, "server": n.server,
                            "port": n.port, "alive": n.alive,
                            "latency_ms": n.latency_ms, "error": n.error}
                           for n in nodes], ensure_ascii=False, indent=2))
-    print(f"{len(alive)}/{len(nodes)} alive -> {args.out}", file=sys.stderr)
+    dest = "stdout" if args.out == "-" else args.out
+    print(f"{len(alive)}/{len(nodes)} alive -> {dest}", file=sys.stderr)
     for n in alive:
         print(f"  {n.latency_ms:>7} ms  {n.name} ({n.type} {n.server}:{n.port})", file=sys.stderr)
     return 0 if alive else 1

@@ -41,6 +41,8 @@ ones that answered, sorted by latency.
   大池子不再生成塞满慢节点的配置。Cap by latency / keep fastest N.
 - **管道输入** — `curl -fsSL "$SUB_URL" | python3 clash_alive.py -` 直接测，
   带 token 的订阅不落临时文件。Pipe a subscription via stdin (`-`).
+- **管道输出** — `-o -` 把活节点 YAML 写到 stdout（汇总走 stderr 不污染），
+  `--report -` 同理；与 `--json` 三选一。Write YAML/report to stdout with `-`.
 - **名称过滤** — `--include` / `--exclude` 按节点名正则筛选（不分大小写），
   订阅里「剩余流量 / 到期时间 / 官网」这类信息条目探活前就丢掉，
   不浪费探测、也不进输出配置。Filter by name regex before probing.
@@ -78,6 +80,9 @@ python3 clash_alive.py links.txt -o alive.yaml --report report.md
 
 # 管道输入：订阅不落文件
 curl -fsSL "$SUB_URL" | python3 clash_alive.py - -o alive.yaml
+
+# 管道全程：输入输出都不落临时文件
+curl -fsSL "$SUB_URL" | python3 clash_alive.py - -o - > alive.yaml
 
 # 直接测订阅 URL
 python3 clash_alive.py "https://example.com/sub?token=<redacted>" -o alive.yaml

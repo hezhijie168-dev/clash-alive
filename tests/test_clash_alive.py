@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import io
 import json
 import os
@@ -172,6 +173,31 @@ class StdinInputTest(unittest.TestCase):
                     self.assertIn("proxies:", fh.read())
         finally:
             sys.stdin = old_stdin
+
+
+class StdoutOutputTest(unittest.TestCase):
+    def test_out_dash_writes_yaml_to_stdout(self):
+        buf = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "links.txt")
+            with open(src, "w", encoding="utf-8") as fh:
+                fh.write("trojan://pw@127.0.0.1:1#dead\n")
+            old_cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with contextlib.redirect_stdout(buf):
+                    code = ca.main([src, "-o", "-", "--timeout", "1"])
+            finally:
+                os.chdir(old_cwd)
+            # no literal file named "-" may be created
+            self.assertFalse(os.path.exists(os.path.join(tmp, "-")))
+        self.assertEqual(code, 1)  # all dead, YAML still emitted
+        self.assertIn("proxies:", buf.getvalue())
+
+    def test_conflicting_stdout_outputs_rejected(self):
+        # -o - plus --json would interleave YAML and JSON on stdout
+        self.assertEqual(ca.main(["-", "-o", "-", "--json"]), 2)
+        self.assertEqual(ca.main(["-", "--report", "-", "--json"]), 2)
 
 
 if __name__ == "__main__":
