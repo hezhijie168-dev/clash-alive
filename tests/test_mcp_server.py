@@ -22,6 +22,24 @@ class HandleTest(unittest.TestCase):
         self.assertIsNone(mcp_server.handle(
             {"jsonrpc": "2.0", "method": "notifications/initialized"}))
 
+    def test_tools_declare_annotations(self):
+        resp = mcp_server.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
+        tools = {t["name"]: t for t in resp["result"]["tools"]}
+        probe = tools["probe_subscription"]["annotations"]
+        self.assertEqual(probe["title"], "Probe subscription nodes")
+        self.assertTrue(probe["readOnlyHint"])
+        self.assertFalse(probe["destructiveHint"])
+        # Latency/aliveness vary between runs; probing reaches external servers.
+        self.assertFalse(probe["idempotentHint"])
+        self.assertTrue(probe["openWorldHint"])
+        parse = tools["parse_subscription"]["annotations"]
+        self.assertEqual(parse["title"], "Parse subscription")
+        self.assertTrue(parse["readOnlyHint"])
+        self.assertFalse(parse["destructiveHint"])
+        self.assertTrue(parse["idempotentHint"])
+        # input_url fetches an external subscription URL.
+        self.assertTrue(parse["openWorldHint"])
+
     def test_probe_tool_alive_and_dead(self):
         srv = socket.socket()
         srv.bind(("127.0.0.1", 0))

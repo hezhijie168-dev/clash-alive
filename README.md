@@ -126,6 +126,10 @@ Cursor、Muse 等支持 Agent Skills 格式的工具）。
 | `probe_subscription` | 解析 + 探活，返回活节点 Clash YAML 和延迟排序摘要 |
 | `parse_subscription` | 只解析，列出节点名/类型/地址/端口（不回显凭据） |
 
+两个工具都声明了 MCP annotations（只读、非破坏；探活会连接外部节点
+服务器），客户端可据此自动放行。Both tools declare MCP annotations
+(read-only, non-destructive; probing reaches external node servers).
+
 ## 支持的输入 / Supported input
 
 | Format | Notes |

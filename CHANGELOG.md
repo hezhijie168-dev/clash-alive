@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- MCP tool annotations: both tools now declare `title`, `readOnlyHint`,
+  `destructiveHint`, `idempotentHint`, and `openWorldHint`, so MCP
+  clients and registries can tell at a glance that probing/parsing never
+  modifies anything, while still reaching external node servers (and,
+  for `input_url`, an external subscription URL).
+
 - Stdout output: `-o -` writes the alive-node YAML to stdout (the human
   summary already goes to stderr, so stdout stays clean), and
   `--report -` does the same for the Markdown report. Only one of

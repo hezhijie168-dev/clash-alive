@@ -24,6 +24,13 @@ DEFAULT_PROTOCOL = "2024-11-05"
 TOOLS = [
     {
         "name": "probe_subscription",
+        "annotations": {
+            "title": "Probe subscription nodes",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
         "description": (
             "Probe every proxy node in a subscription (Clash YAML, share "
             "links, or base64) with a real TCP connect, optionally a TLS "
@@ -67,6 +74,13 @@ TOOLS = [
     },
     {
         "name": "parse_subscription",
+        "annotations": {
+            "title": "Parse subscription",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
         "description": (
             "Parse a subscription (Clash YAML, share links, or base64) "
             "without probing. Returns node count and each node's "
