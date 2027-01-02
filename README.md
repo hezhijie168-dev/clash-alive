@@ -46,6 +46,9 @@ ones that answered, sorted by latency.
 - **名称过滤** — `--include` / `--exclude` 按节点名正则筛选（不分大小写），
   订阅里「剩余流量 / 到期时间 / 官网」这类信息条目探活前就丢掉，
   不浪费探测、也不进输出配置。Filter by name regex before probing.
+- **失败重测** — `--retries 2` 只对没连上的节点再测两轮，一次丢包或
+  服务器瞬间过载不误杀好节点；活节点不重复测。Re-probe only failures
+  with `--retries N` so one dropped packet does not kill a good node.
 - **零依赖单文件** — Python 3.9+ 标准库，下载一个 `.py` 就能跑，
   Windows / macOS / Linux / 路由器 / 容器都行。
 - **本地优先，隐私干净** — 没有账号、没有遥测、没有云端；订阅和节点
@@ -95,6 +98,9 @@ python3 clash_alive.py subscription.yaml --max-latency 500 --limit 20
 
 # 只测香港/日本，丢掉信息条目
 python3 clash_alive.py subscription.yaml --include 'HK|JP|香港|日本' --exclude '剩余|到期|官网'
+
+# 失败重测两轮，防丢包误杀
+python3 clash_alive.py subscription.yaml --retries 2
 ```
 
 ## AI Agents：Skill + MCP

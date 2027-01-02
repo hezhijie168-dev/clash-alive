@@ -200,5 +200,69 @@ class StdoutOutputTest(unittest.TestCase):
         self.assertEqual(ca.main(["-", "--report", "-", "--json"]), 2)
 
 
+class RetryTest(unittest.TestCase):
+    def _flaky_probe(self, succeed_on):
+        """Fake probe: node answers only on attempt number ``succeed_on``."""
+        attempts = {}
+
+        def fake(node, timeout, use_tls):
+            attempts[node.name] = attempts.get(node.name, 0) + 1
+            if attempts[node.name] >= succeed_on:
+                node.alive, node.latency_ms, node.error = True, 12.5, ""
+            else:
+                node.alive, node.error = False, "TimeoutError"
+            return node
+
+        return fake, attempts
+
+    def test_failed_node_reprobed_until_alive(self):
+        fake, attempts = self._flaky_probe(succeed_on=3)
+        nodes = [ca.Node("flaky", "trojan", "127.0.0.1", 443)]
+        old = ca.probe
+        ca.probe = fake
+        try:
+            ca.probe_all(nodes, 1, 4, False, retries=2)
+        finally:
+            ca.probe = old
+        self.assertTrue(nodes[0].alive)
+        self.assertEqual(nodes[0].latency_ms, 12.5)
+        self.assertEqual(attempts["flaky"], 3)
+
+    def test_alive_nodes_not_reprobed_and_retries_capped(self):
+        fake, attempts = self._flaky_probe(succeed_on=99)  # never answers
+        good = ca.Node("good", "trojan", "127.0.0.1", 443)
+        bad = ca.Node("bad", "trojan", "127.0.0.1", 444)
+        real_fake = fake
+
+        def mixed(node, timeout, use_tls):
+            if node.name == "good":
+                attempts["good"] = attempts.get("good", 0) + 1
+                node.alive, node.latency_ms = True, 3.0
+                return node
+            return real_fake(node, timeout, use_tls)
+
+        old = ca.probe
+        ca.probe = mixed
+        try:
+            ca.probe_all([good, bad], 1, 4, False, retries=2)
+        finally:
+            ca.probe = old
+        self.assertEqual(attempts["good"], 1)  # alive: never re-probed
+        self.assertEqual(attempts["bad"], 3)   # 1 + 2 retries, then stop
+        self.assertFalse(bad.alive)
+        self.assertEqual(bad.error, "TimeoutError")
+
+    def test_negative_retries_rejected(self):
+        with self.assertRaises(ValueError):
+            ca.probe_all([], 1, 4, False, retries=-1)
+        # CLI rejects before probing, exit code 2
+        old_stdin = sys.stdin
+        sys.stdin = io.StringIO("trojan://pw@127.0.0.1:1#dead\n")
+        try:
+            self.assertEqual(ca.main(["-", "--retries", "-1"]), 2)
+        finally:
+            sys.stdin = old_stdin
+
+
 if __name__ == "__main__":
     unittest.main()

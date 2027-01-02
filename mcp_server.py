@@ -61,6 +61,10 @@ TOOLS = [
                     "type": "integer",
                     "description": "Parallel probes. Default 64, max 256.",
                 },
+                "retries": {
+                    "type": "integer",
+                    "description": "Extra rounds re-probing only failed nodes, so one dropped packet does not kill a good node. Default 0, max 3.",
+                },
                 "max_latency_ms": {
                     "type": "number",
                     "description": "Only keep alive nodes at or under this latency in ms.",
@@ -117,7 +121,9 @@ def call_tool(name: str, args: dict) -> str:
             return "0 nodes parsed — check the input format."
         timeout = min(max(float(args.get("timeout", 5)), 0.5), 30.0)
         workers = min(max(int(args.get("workers", 64)), 1), 256)
-        probed = ca.probe_all(nodes, timeout, workers, bool(args.get("tls", False)))
+        retries = min(max(int(args.get("retries", 0)), 0), 3)
+        probed = ca.probe_all(nodes, timeout, workers,
+                              bool(args.get("tls", False)), retries)
         max_latency = args.get("max_latency_ms")
         limit = args.get("limit")
         alive = ca.select_alive(

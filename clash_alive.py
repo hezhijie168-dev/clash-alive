@@ -301,9 +301,26 @@ def select_alive(nodes: list[Node], max_latency_ms: float | None = None,
     return alive
 
 
-def probe_all(nodes: list[Node], timeout: float, workers: int, use_tls: bool) -> list[Node]:
-    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        return list(pool.map(lambda n: probe(n, timeout, use_tls), nodes))
+def probe_all(nodes: list[Node], timeout: float, workers: int, use_tls: bool,
+              retries: int = 0) -> list[Node]:
+    """Probe every node, then re-probe only the failures ``retries`` times.
+
+    A single dropped SYN or a momentarily overloaded server should not
+    kill an otherwise good node: each retry round re-tests just the
+    nodes still dead, and stops early once everything is alive. A node
+    that answers on a retry keeps that attempt's latency; one that
+    never answers keeps the last error.
+    """
+    if retries < 0:
+        raise ValueError("--retries must be >= 0")
+    pending = list(nodes)
+    for _ in range(retries + 1):
+        if not pending:
+            break
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(lambda n: probe(n, timeout, use_tls), pending))
+        pending = [n for n in pending if not n.alive]
+    return nodes
 
 
 # ---------------------------------------------------------------- output
@@ -378,6 +395,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--timeout", type=float, default=5.0, help="per-node timeout seconds (default: 5)")
     ap.add_argument("--workers", type=int, default=64, help="concurrent probes (default: 64)")
     ap.add_argument("--tls", action="store_true", help="also require a TLS handshake to succeed")
+    ap.add_argument("--retries", type=int, default=0, metavar="N",
+                    help="re-probe failed nodes up to N extra rounds (default: 0)")
     ap.add_argument("--include", metavar="REGEX",
                     help="only probe nodes whose name matches this regex (case-insensitive)")
     ap.add_argument("--exclude", metavar="REGEX",
@@ -413,10 +432,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         # validate caps before spending time probing
         select_alive([], args.max_latency, args.limit)
+        if args.retries < 0:
+            raise ValueError("--retries must be >= 0")
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    probe_all(nodes, args.timeout, args.workers, args.tls)
+    probe_all(nodes, args.timeout, args.workers, args.tls, args.retries)
     alive = select_alive(nodes, args.max_latency, args.limit)
 
     _write_output(args.out, to_clash_yaml(alive))

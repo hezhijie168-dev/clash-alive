@@ -23,7 +23,8 @@ answered, and say how many survived (e.g. "3/931 alive").
 
    Add `--tls` when nodes are TLS-based and you want a stricter check.
    Tune `--timeout` (default 5s) and `--workers` (default 64) for
-   large pools.
+   large pools. Add `--retries 2` when the network is lossy, so one
+   dropped packet does not kill a good node (only failures re-probe).
 3. Read the result honestly:
    - Exit `0`: at least one alive — deliver `alive.yaml`, report the
      alive/total count and the fastest nodes with latency.

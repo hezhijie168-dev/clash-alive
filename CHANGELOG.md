@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `--retries N`: re-probe only the nodes that failed, up to N extra
+  rounds, so one dropped packet or a momentarily overloaded server
+  does not kill an otherwise good node. Alive nodes are never
+  re-probed, rounds stop early once everything answers, and a node
+  revived on a retry keeps that attempt's latency. Also exposed as
+  `retries` (max 3) on the MCP `probe_subscription` tool. Negative
+  values exit with code 2 before probing.
+
 - MCP tool annotations: both tools now declare `title`, `readOnlyHint`,
   `destructiveHint`, `idempotentHint`, and `openWorldHint`, so MCP
   clients and registries can tell at a glance that probing/parsing never
